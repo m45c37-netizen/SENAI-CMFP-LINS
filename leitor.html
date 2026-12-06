@@ -7,7 +7,7 @@
 <title>Leitor de plaquetas · Patrimônio SENAI CMFP Lins</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-#v{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#reader{position:fixed;left:0;right:0;top:56px;bottom:150px;display:flex;align-items:center;justify-content:center;overflow:hidden}#reader video{width:100%!important;height:100%!important;object-fit:cover}
 .top{position:fixed;left:0;right:0;top:0;padding:14px 16px calc(14px + env(safe-area-inset-top));background:linear-gradient(#000c,#0000);display:flex;align-items:center;gap:10px}
 .top b{font-weight:900;letter-spacing:.02em}.top i{display:inline-block;width:6px;height:22px;background:#d6001c;border-radius:3px}
 .mira{position:fixed;left:50%;top:46%;width:min(70vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:18px;box-shadow:0 0 0 100vmax #0007;outline:3px solid #fff}
@@ -23,49 +23,37 @@ button,label.b{border:0;border-radius:12px;padding:13px 18px;font-size:16px;font
 </style>
 </head>
 <body>
-<video id="v" playsinline muted autoplay></video>
-<div class="mira" id="mira"></div>
+<div id="reader"></div>
 <div class="top"><i></i><b>Leitor de plaquetas · Patrimônio SENAI CMFP Lins</b></div>
 <div class="bot"><p id="msg">Abrindo a câmera…</p>
   <div class="row"><button type="button" id="luz" hidden>🔦 Lanterna</button><label class="b">📷 Foto<input type="file" accept="image/*" capture="environment" id="foto" hidden></label><button type="button" class="pri" id="sair">Cancelar</button></div></div>
 <div class="ok" id="ok"><big id="okni"></big><p id="okt">Lido! Voltando para o app…</p><button type="button" id="voltar">Voltar para o app</button></div>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
 (function(){
   var h=new URLSearchParams(location.hash.slice(1)),R=h.get('r')||'',T=h.get('t')||'';
   try{history.replaceState(null,'',location.pathname)}catch(e){}
   if(R.indexOf('https://script.google.com/macros/s/')!==0)R='';
-  var v=document.getElementById('v'),msg=document.getElementById('msg'),stream=null,fim=false,det=null,cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  var msg=document.getElementById('msg'),fim=false,Q=null,cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
   function niDe(t){t=String(t||'').trim();var m=t.match(/(?:^|[^0-9])([0-9]{4,})(?![0-9])/)||t.match(/[0-9]+/);return m?(m[1]||m[0]):''}
-  function parar(){if(stream){stream.getTracks().forEach(function(k){k.stop()});stream=null}}
+  function parar(){if(Q){try{Q.stop().catch(function(){})}catch(e){}}}
   function volta(){try{window.close()}catch(e){}setTimeout(function(){document.getElementById('okt').textContent='Pode fechar esta aba e voltar para o app: o item já está carregado lá.'},400)}
   function lido(txt){if(fim)return;var ni=niDe(txt);if(!ni)return;fim=true;parar();if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}
     document.getElementById('okni').textContent='NI '+ni;document.getElementById('ok').classList.add('on');
     try{if(window.opener)window.opener.postMessage({tipo:'patrimonio-ni',txt:String(txt)},'*')}catch(e){}
     var p=R&&T?fetch(R+'?scan=1&t='+encodeURIComponent(T)+'&v='+encodeURIComponent(String(txt).slice(0,300)),{mode:'no-cors',cache:'no-store'}).catch(function(){}):Promise.resolve();
     Promise.race([p,new Promise(function(ok){setTimeout(ok,2500)})]).then(function(){setTimeout(volta,300)})}
-  function quadro(src,w,h){var s=Math.min(1,900/Math.max(w,h));cv.width=Math.round(w*s);cv.height=Math.round(h*s);cx.drawImage(src,0,0,cv.width,cv.height);return cx.getImageData(0,0,cv.width,cv.height)}
-  async function tenta(src,w,h){
-    if(det){try{var r=await det.detect(src);if(r&&r.length&&r[0].rawValue)return r[0].rawValue}catch(e){}}
-    if(window.jsQR){var d=quadro(src,w,h);var q=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});if(q&&q.data)return q.data}
-    return ''}
-  var alt=0;
-  async function laco(){if(fim||!stream)return;
-    if(v.readyState>=2&&v.videoWidth){var W=v.videoWidth,H=v.videoHeight,t='';
-      if(det){try{var r=await det.detect(v);if(r&&r.length&&r[0].rawValue)t=r[0].rawValue}catch(e){}}
-      if(!t&&window.jsQR){alt=(alt+1)%2;var k=alt?0.6:0.9,S=Math.round(Math.min(W,H)*k),x=Math.round((W-S)/2),y=Math.round((H-S)/2),o=Math.min(S,720);
-        cv.width=o;cv.height=o;cx.drawImage(v,x,y,S,S,0,0,o,o);var d=cx.getImageData(0,0,o,o);var q=jsQR(d.data,o,o,{inversionAttempts:'dontInvert'});if(q&&q.data)t=q.data}
-      if(t){lido(t);return}}
-    setTimeout(laco,90)}
-  async function iniciar(){
-    if('BarcodeDetector' in window){try{var f=await BarcodeDetector.getSupportedFormats();if(f&&f.length)det=new BarcodeDetector({formats:f})}catch(e){}}
-    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});v.srcObject=stream;await v.play();
-      msg.textContent='Aponte para o QR da plaqueta, dentro do quadro.';
-      var tr=stream.getVideoTracks()[0];try{var cp=tr.getCapabilities&&tr.getCapabilities();if(cp&&cp.torch){var bl=document.getElementById('luz'),on=false;bl.hidden=false;bl.onclick=function(){on=!on;tr.applyConstraints({advanced:[{torch:on}]}).catch(function(){})}}
-        if(cp&&cp.focusMode&&cp.focusMode.indexOf('continuous')>=0)tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){})}catch(e){}
-      laco()}
-    catch(e){msg.textContent='Não consegui abrir a câmera ao vivo. Permita o uso da câmera para este site ou use “📷 Foto”.';document.getElementById('mira').style.display='none'}}
-  document.getElementById('foto').addEventListener('change',function(ev){var f=ev.target.files[0];if(!f)return;msg.textContent='Lendo a foto…';var im=new Image();im.onload=async function(){var t=await tenta(im,im.naturalWidth,im.naturalHeight);if(!t){var s=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));cv.width=Math.round(im.naturalWidth*s);cv.height=Math.round(im.naturalHeight*s);cx.drawImage(im,0,0,cv.width,cv.height);var d=cx.getImageData(0,0,cv.width,cv.height);var q=window.jsQR&&jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});t=q&&q.data||''}
+  function iniciar(){
+    if(!window.Html5Qrcode){msg.textContent='Não consegui carregar o leitor. Verifique a internet e recarregue.';return}
+    var F=window.Html5QrcodeSupportedFormats||{};
+    Q=new Html5Qrcode('reader',{formatsToSupport:[F.QR_CODE,F.CODE_128,F.CODE_39,F.EAN_13].filter(function(x){return x!=null}),experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+    Q.start({facingMode:'environment'},{fps:10,qrbox:function(w,h){var q=Math.floor(Math.min(w,h)*0.7);return {width:q,height:q}}},function(t){lido(t)},function(){})
+     .then(function(){msg.textContent='Aponte para o QR da plaqueta, dentro do quadro.';
+       try{var tr=Q.getRunningTrackCapabilities&&Q.getRunningTrackCapabilities();if(tr&&tr.torch){var bl=document.getElementById('luz'),on=false;bl.hidden=false;bl.onclick=function(){on=!on;Q.applyVideoConstraints({advanced:[{torch:on}]}).catch(function(){})}}}catch(e){}})
+     .catch(function(e){msg.textContent='Não consegui abrir a câmera ('+String(e&&e.name||e).slice(0,60)+'). Permita a câmera para este site (cadeado ao lado do endereço) ou use “📷 Foto”.'})}
+  document.getElementById('foto').addEventListener('change',function(ev){var f=ev.target.files[0];if(!f)return;msg.textContent='Lendo a foto…';var im=new Image();im.onload=function(){var t='';
+    for(var w of [1600,1000,2400]){var s2=Math.min(1,w/Math.max(im.naturalWidth,im.naturalHeight));cv.width=Math.round(im.naturalWidth*s2);cv.height=Math.round(im.naturalHeight*s2);cx.drawImage(im,0,0,cv.width,cv.height);var d=cx.getImageData(0,0,cv.width,cv.height);var q=window.jsQR&&jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data){t=q.data;break}}
     if(t)lido(t);else msg.textContent='Não consegui ler essa foto. Chegue mais perto, sem reflexo, e tente de novo.'};im.src=URL.createObjectURL(f);ev.target.value=''});
   document.getElementById('sair').onclick=function(){fim=true;parar();try{window.close()}catch(e){}msg.textContent='Pode fechar esta aba.'};
   document.getElementById('voltar').onclick=volta;
